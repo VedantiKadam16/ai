@@ -1,0 +1,264 @@
+```c
+#include <stdio.h>
+#include <math.h>
+
+#define MAX 20
+#define INF 99999
+
+int graph[MAX][MAX];
+int x[MAX], y[MAX];
+int open[MAX], closed[MAX];
+int parent[MAX];
+
+float g[MAX], h[MAX], f[MAX];
+
+int n, openCount, closedCount;
+float maxSpeed;
+
+void reset()
+{
+    int i;
+
+    openCount = 0;
+    closedCount = 0;
+
+    for (i = 0; i < n; i++)
+    {
+        open[i] = 0;
+        closed[i] = 0;
+        parent[i] = -1;
+        g[i] = INF;
+        f[i] = INF;
+
+        h[i] = sqrt(
+            (x[i] - x[n - 1]) * (x[i] - x[n - 1]) +
+            (y[i] - y[n - 1]) * (y[i] - y[n - 1])
+        ) / maxSpeed;
+    }
+}
+
+void addOpen(int v)
+{
+    if (!open[v])
+    {
+        open[v] = 1;
+        openCount++;
+    }
+}
+
+int getBestNode()
+{
+    int i, best = -1;
+
+    for (i = 0; i < n; i++)
+    {
+        if (open[i] && (best == -1 || f[i] < f[best]))
+            best = i;
+    }
+
+    return best;
+}
+
+void displayLists()
+{
+    int i;
+
+    printf("\nOPEN LIST:\n");
+
+    for (i = 0; i < n; i++)
+    {
+        if (open[i])
+            printf("%d(g=%.2f h=%.2f f=%.2f) ",
+                   i, g[i], h[i], f[i]);
+    }
+
+    printf("\nCLOSED LIST:\n");
+
+    for (i = 0; i < n; i++)
+    {
+        if (closed[i])
+            printf("%d ", i);
+    }
+
+    printf("\n");
+}
+
+void printPath(int goal)
+{
+    int path[MAX], len = 0, i;
+
+    while (goal != -1)
+    {
+        path[len++] = goal;
+        goal = parent[goal];
+    }
+
+    printf("\nOptimal Ambulance Route: ");
+
+    for (i = len - 1; i >= 0; i--)
+    {
+        printf("%d", path[i]);
+
+        if (i > 0)
+            printf(" -> ");
+    }
+
+    printf("\n");
+}
+
+void AStar(int source, int goal)
+{
+    int current, i, iteration = 0;
+    float newG;
+
+    reset();
+
+    g[source] = 0;
+    f[source] = h[source];
+
+    addOpen(source);
+
+    while (openCount > 0)
+    {
+        current = getBestNode();
+
+        open[current] = 0;
+        openCount--;
+
+        iteration++;
+
+        printf("\n========== ITERATION %d ==========\n", iteration);
+        printf("Selected Node: %d\n", current);
+
+        closed[current] = 1;
+
+        if (current == goal)
+        {
+            displayLists();
+
+            printf("\nDestination reached!\n");
+            printf("Minimum Travel Time: %.2f minutes\n", g[goal]);
+
+            printPath(goal);
+            return;
+        }
+
+        for (i = 0; i < n; i++)
+        {
+            if (graph[current][i] > 0)
+            {
+                newG = g[current] + graph[current][i];
+
+                if (newG < g[i])
+                {
+                    parent[i] = current;
+                    g[i] = newG;
+                    f[i] = g[i] + h[i];
+
+                    // Reopen node if a better path is found
+                    if (closed[i])
+                        closed[i] = 0;
+
+                    addOpen(i);
+                }
+            }
+        }
+
+        displayLists();
+    }
+
+    printf("\nNo route found!\n");
+}
+
+int main()
+{
+    int i, edges, u, v, weight;
+    int source, goal, choice;
+
+    printf("===== EMERGENCY AMBULANCE DISPATCH =====\n");
+
+    printf("Enter number of intersections: ");
+    scanf("%d", &n);
+
+    if (n < 1 || n > MAX)
+        return 0;
+
+    for (i = 0; i < n; i++)
+    {
+        printf("Enter GPS coordinates of node %d (x y): ", i);
+        scanf("%d %d", &x[i], &y[i]);
+    }
+
+    printf("Enter number of roads: ");
+    scanf("%d", &edges);
+
+    for (i = 0; i < edges; i++)
+    {
+        printf("Enter road (source destination travel_time): ");
+        scanf("%d %d %d", &u, &v, &weight);
+
+        if (u < 0 || u >= n || v < 0 || v >= n ||
+            u == v || weight <= 0)
+        {
+            printf("Invalid road details!\n");
+            return 0;
+        }
+
+        graph[u][v] = weight;
+        graph[v][u] = weight;
+    }
+
+    printf("Enter maximum speed (coordinate units per minute): ");
+    scanf("%f", &maxSpeed);
+
+    if (maxSpeed <= 0)
+        return 0;
+
+    printf("Enter ambulance source node: ");
+    scanf("%d", &source);
+
+    printf("Enter accident destination node: ");
+    scanf("%d", &goal);
+
+    if (source < 0 || source >= n || goal < 0 || goal >= n)
+        return 0;
+
+    // Goal is used for heuristic calculation
+    x[n - 1] = x[n - 1];
+
+    do
+    {
+        printf("\n========== MENU ==========\n");
+        printf("1. Find Optimal Ambulance Route using A*\n");
+        printf("2. Exit\n");
+        printf("Enter choice: ");
+        scanf("%d", &choice);
+
+        switch (choice)
+        {
+            case 1:
+                // Calculate heuristic using actual goal coordinates
+                for (i = 0; i < n; i++)
+                {
+                    h[i] = sqrt(
+                        (x[i] - x[goal]) * (x[i] - x[goal]) +
+                        (y[i] - y[goal]) * (y[i] - y[goal])
+                    ) / maxSpeed;
+                }
+
+                AStar(source, goal);
+                break;
+
+            case 2:
+                printf("Exiting program.\n");
+                break;
+
+            default:
+                printf("Invalid choice!\n");
+        }
+
+    } while (choice != 2);
+
+    return 0;
+}
+```
