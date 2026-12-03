@@ -1,0 +1,341 @@
+```c
+#include <stdio.h>
+
+#define SIZE 4
+#define EMPTY ' '
+
+char board[SIZE][SIZE];
+
+void initialize()
+{
+    int i, j;
+
+    for (i = 0; i < SIZE; i++)
+        for (j = 0; j < SIZE; j++)
+            board[i][j] = EMPTY;
+}
+
+void display()
+{
+    int i, j;
+
+    printf("\n");
+
+    for (i = 0; i < SIZE; i++)
+    {
+        printf("|");
+
+        for (j = 0; j < SIZE; j++)
+            printf(" %c |", board[i][j]);
+
+        printf("\n");
+    }
+
+    printf("-----------------\n");
+    printf("  1   2   3   4\n");
+}
+
+int checkWin(char player)
+{
+    int i, j;
+
+    // Horizontal
+    for (i = 0; i < SIZE; i++)
+        for (j = 0; j <= SIZE - 3; j++)
+            if (board[i][j] == player &&
+                board[i][j + 1] == player &&
+                board[i][j + 2] == player)
+                return 1;
+
+    // Vertical
+    for (i = 0; i <= SIZE - 3; i++)
+        for (j = 0; j < SIZE; j++)
+            if (board[i][j] == player &&
+                board[i + 1][j] == player &&
+                board[i + 2][j] == player)
+                return 1;
+
+    // Diagonal downward
+    for (i = 0; i <= SIZE - 3; i++)
+        for (j = 0; j <= SIZE - 3; j++)
+            if (board[i][j] == player &&
+                board[i + 1][j + 1] == player &&
+                board[i + 2][j + 2] == player)
+                return 1;
+
+    // Diagonal upward
+    for (i = 2; i < SIZE; i++)
+        for (j = 0; j <= SIZE - 3; j++)
+            if (board[i][j] == player &&
+                board[i - 1][j + 1] == player &&
+                board[i - 2][j + 2] == player)
+                return 1;
+
+    return 0;
+}
+
+int isFull()
+{
+    int j;
+
+    for (j = 0; j < SIZE; j++)
+        if (board[0][j] == EMPTY)
+            return 0;
+
+    return 1;
+}
+
+int makeMove(int col, char player)
+{
+    int row;
+
+    for (row = SIZE - 1; row >= 0; row--)
+    {
+        if (board[row][col] == EMPTY)
+        {
+            board[row][col] = player;
+            return row;
+        }
+    }
+
+    return -1;
+}
+
+void undoMove(int row, int col)
+{
+    board[row][col] = EMPTY;
+}
+
+int evaluate()
+{
+    int score = 0;
+    int i, j, x, countX, countO;
+
+    // Evaluate all groups of three cells
+    for (i = 0; i < SIZE; i++)
+    {
+        for (j = 0; j < SIZE; j++)
+        {
+            int dr[] = {0, 1, 1, -1};
+            int dc[] = {1, 0, 1, 1};
+
+            for (x = 0; x < 4; x++)
+            {
+                int r = i + 2 * dr[x];
+                int c = j + 2 * dc[x];
+
+                if (r < 0 || r >= SIZE || c < 0 || c >= SIZE)
+                    continue;
+
+                countX = 0;
+                countO = 0;
+
+                for (int k = 0; k < 3; k++)
+                {
+                    if (board[i + k * dr[x]][j + k * dc[x]] == 'X')
+                        countX++;
+
+                    if (board[i + k * dr[x]][j + k * dc[x]] == 'O')
+                        countO++;
+                }
+
+                if (countX > 0 && countO == 0)
+                    score += (countX == 2) ? 10 : 2;
+
+                if (countO > 0 && countX == 0)
+                    score -= (countO == 2) ? 10 : 2;
+            }
+        }
+    }
+
+    return score;
+}
+
+int minimax(int depth, int isMax, int alpha, int beta)
+{
+    int col, row, score, best;
+
+    if (checkWin('X'))
+        return 1000 + depth;
+
+    if (checkWin('O'))
+        return -1000 - depth;
+
+    if (isFull() || depth == 0)
+        return evaluate();
+
+    if (isMax)
+    {
+        best = -99999;
+
+        for (col = 0; col < SIZE; col++)
+        {
+            row = makeMove(col, 'X');
+
+            if (row != -1)
+            {
+                score = minimax(depth - 1, 0, alpha, beta);
+                undoMove(row, col);
+
+                if (score > best)
+                    best = score;
+
+                if (best > alpha)
+                    alpha = best;
+
+                if (beta <= alpha)
+                    break;
+            }
+        }
+
+        return best;
+    }
+    else
+    {
+        best = 99999;
+
+        for (col = 0; col < SIZE; col++)
+        {
+            row = makeMove(col, 'O');
+
+            if (row != -1)
+            {
+                score = minimax(depth - 1, 1, alpha, beta);
+                undoMove(row, col);
+
+                if (score < best)
+                    best = score;
+
+                if (best < beta)
+                    beta = best;
+
+                if (beta <= alpha)
+                    break;
+            }
+        }
+
+        return best;
+    }
+}
+
+void computerMove()
+{
+    int col, row, bestCol = -1;
+    int bestScore = -99999;
+    int score;
+
+    for (col = 0; col < SIZE; col++)
+    {
+        row = makeMove(col, 'X');
+
+        if (row != -1)
+        {
+            score = minimax(5, 0, -99999, 99999);
+            undoMove(row, col);
+
+            if (score > bestScore)
+            {
+                bestScore = score;
+                bestCol = col;
+            }
+        }
+    }
+
+    if (bestCol != -1)
+    {
+        makeMove(bestCol, 'X');
+        printf("\nComputer (X) selected column %d\n", bestCol + 1);
+    }
+}
+
+void playGame()
+{
+    int col;
+
+    initialize();
+
+    while (1)
+    {
+        display();
+
+        printf("\nComputer (X) is playing...\n");
+        computerMove();
+
+        if (checkWin('X'))
+        {
+            display();
+            printf("\nComputer (X) wins!\n");
+            break;
+        }
+
+        if (isFull())
+        {
+            display();
+            printf("\nGame Draw!\n");
+            break;
+        }
+
+        display();
+
+        printf("\nPlayer (O), enter column (1-4): ");
+        scanf("%d", &col);
+
+        if (col < 1 || col > 4)
+        {
+            printf("Invalid column! Try again.\n");
+            continue;
+        }
+
+        if (makeMove(col - 1, 'O') == -1)
+        {
+            printf("Column is full! Try another column.\n");
+            continue;
+        }
+
+        if (checkWin('O'))
+        {
+            display();
+            printf("\nPlayer (O) wins!\n");
+            break;
+        }
+
+        if (isFull())
+        {
+            display();
+            printf("\nGame Draw!\n");
+            break;
+        }
+    }
+}
+
+int main()
+{
+    int choice;
+
+    do
+    {
+        printf("\n========== CONNECT-3 GAME ==========\n");
+        printf("1. Start New Game\n");
+        printf("2. Exit\n");
+        printf("Enter choice: ");
+        scanf("%d", &choice);
+
+        switch (choice)
+        {
+            case 1:
+                playGame();
+                break;
+
+            case 2:
+                printf("Exiting game.\n");
+                break;
+
+            default:
+                printf("Invalid choice!\n");
+        }
+
+    } while (choice != 2);
+
+    return 0;
+}
+```
