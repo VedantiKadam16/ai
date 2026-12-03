@@ -1,0 +1,218 @@
+```c
+#include <stdio.h>
+
+#define VEHICLES 5
+#define LOCATIONS 10
+
+int capacity[VEHICLES];
+int remaining[VEHICLES];
+
+int demand[LOCATIONS];
+int earliest[LOCATIONS];
+int latest[LOCATIONS];
+
+int shiftStart[VEHICLES];
+int shiftEnd[VEHICLES];
+
+int assignment[LOCATIONS];
+int deliveryTime[LOCATIONS];
+
+int isSafe(int location, int vehicle)
+{
+    int time;
+
+    // Check vehicle capacity
+    if (demand[location] > remaining[vehicle])
+        return 0;
+
+    // Find a valid delivery time
+    time = earliest[location];
+
+    if (time < shiftStart[vehicle])
+        time = shiftStart[vehicle];
+
+    // Check time restriction
+    if (time > latest[location] ||
+        time > shiftEnd[vehicle])
+        return 0;
+
+    return 1;
+}
+
+int solveCSP(int location)
+{
+    int vehicle;
+    int time;
+
+    // All locations assigned successfully
+    if (location == LOCATIONS)
+        return 1;
+
+    // Try every vehicle for current location
+    for (vehicle = 0; vehicle < VEHICLES; vehicle++)
+    {
+        if (isSafe(location, vehicle))
+        {
+            // Assign location to vehicle
+            assignment[location] = vehicle;
+
+            // Calculate valid delivery time
+            time = earliest[location];
+
+            if (time < shiftStart[vehicle])
+                time = shiftStart[vehicle];
+
+            deliveryTime[location] = time;
+
+            // Reduce remaining vehicle capacity
+            remaining[vehicle] -= demand[location];
+
+            // Recursively assign next location
+            if (solveCSP(location + 1))
+                return 1;
+
+            // Backtracking: undo assignment
+            remaining[vehicle] += demand[location];
+            assignment[location] = -1;
+        }
+    }
+
+    return 0;
+}
+
+void displayAssignment()
+{
+    int i;
+
+    printf("\n========== DELIVERY ASSIGNMENT ==========\n");
+
+    for (i = 0; i < LOCATIONS; i++)
+    {
+        printf("Location L%d --> Vehicle V%d | "
+               "Demand: %d | Delivery Time: %02d:00\n",
+               i + 1,
+               assignment[i] + 1,
+               demand[i],
+               deliveryTime[i]);
+    }
+
+    printf("\n========== VEHICLE CAPACITY ==========\n");
+
+    for (i = 0; i < VEHICLES; i++)
+    {
+        printf("Vehicle V%d: Used Capacity = %d / %d\n",
+               i + 1,
+               capacity[i] - remaining[i],
+               capacity[i]);
+    }
+}
+
+int main()
+{
+    int i, choice;
+
+    printf("===== CSP BASED DELIVERY ASSIGNMENT =====\n");
+
+    // Input vehicle capacities and working hours
+    printf("\nEnter capacity and working hours of 5 vehicles:\n");
+
+    for (i = 0; i < VEHICLES; i++)
+    {
+        printf("\nVehicle V%d\n", i + 1);
+
+        printf("Enter capacity: ");
+        scanf("%d", &capacity[i]);
+
+        printf("Enter shift start hour (0-23): ");
+        scanf("%d", &shiftStart[i]);
+
+        printf("Enter shift end hour (0-23): ");
+        scanf("%d", &shiftEnd[i]);
+
+        if (capacity[i] <= 0 ||
+            shiftStart[i] < 0 ||
+            shiftEnd[i] > 23 ||
+            shiftStart[i] > shiftEnd[i])
+        {
+            printf("Invalid vehicle details!\n");
+            return 0;
+        }
+
+        remaining[i] = capacity[i];
+    }
+
+    // Input delivery location details
+    printf("\nEnter demand and time window for 10 locations:\n");
+
+    for (i = 0; i < LOCATIONS; i++)
+    {
+        printf("\nLocation L%d\n", i + 1);
+
+        printf("Enter delivery demand: ");
+        scanf("%d", &demand[i]);
+
+        printf("Enter earliest delivery hour (0-23): ");
+        scanf("%d", &earliest[i]);
+
+        printf("Enter latest delivery hour (0-23): ");
+        scanf("%d", &latest[i]);
+
+        if (demand[i] <= 0 ||
+            earliest[i] < 0 ||
+            latest[i] > 23 ||
+            earliest[i] > latest[i])
+        {
+            printf("Invalid location details!\n");
+            return 0;
+        }
+
+        assignment[i] = -1;
+    }
+
+    do
+    {
+        printf("\n========== MENU ==========\n");
+        printf("1. Generate Delivery Assignment\n");
+        printf("2. Exit\n");
+        printf("Enter your choice: ");
+        scanf("%d", &choice);
+
+        switch (choice)
+        {
+            case 1:
+
+                // Reset capacities and assignments
+                for (i = 0; i < VEHICLES; i++)
+                    remaining[i] = capacity[i];
+
+                for (i = 0; i < LOCATIONS; i++)
+                    assignment[i] = -1;
+
+                printf("\nApplying CSP using Backtracking...\n");
+
+                if (solveCSP(0))
+                {
+                    printf("\nValid Delivery Assignment Found!\n");
+                    displayAssignment();
+                }
+                else
+                {
+                    printf("\nNo valid delivery assignment exists!\n");
+                    printf("Capacity or time constraints cannot be satisfied.\n");
+                }
+
+                break;
+
+            case 2:
+                printf("Exiting program.\n");
+                break;
+
+            default:
+                printf("Invalid choice!\n");
+        }
+
+    } while (choice != 2);
+
+    return 0;
+}
+```
