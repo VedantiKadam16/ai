@@ -1,0 +1,303 @@
+
+#include <stdio.h>
+#define MAX 20
+#define INF 99999
+
+int graph[MAX][MAX];
+int h[MAX];
+int g[MAX];
+int f[MAX];
+int parent[MAX];
+
+int open[MAX];
+int closed[MAX];
+int openCount, closedCount;
+int n;
+
+// Initialize arrays
+void reset()
+{
+    openCount = 0;
+    closedCount = 0;
+
+    for (int i = 0; i < n; i++)
+    {
+        g[i] = INF;
+        f[i] = INF;
+        parent[i] = -1;
+        open[i] = 0;
+        closed[i] = 0;
+    }
+}
+
+// Check whether node is in OPEN list
+int isOpen(int v)
+{
+    for (int i = 0; i < openCount; i++)
+    {
+        if (open[i] == v)
+            return 1;
+    }
+    return 0;
+}
+
+// Add node to OPEN list
+void addOpen(int v)
+{
+    if (!isOpen(v) && !closed[v])
+    {
+        open[openCount++] = v;
+    }
+}
+
+// Remove node from OPEN list
+void removeOpen(int pos)
+{
+    for (int i = pos; i < openCount - 1; i++)
+    {
+        open[i] = open[i + 1];
+    }
+
+    openCount--;
+}
+
+// Find node with minimum f value
+int getBestNode()
+{
+    int best = 0;
+
+    for (int i = 1; i < openCount; i++)
+    {
+        if (f[open[i]] < f[open[best]])
+        {
+            best = i;
+        }
+    }
+
+    return best;
+}
+
+// Display OPEN and CLOSED lists
+void displayLists()
+{
+    printf("\nOPEN List:\n");
+
+    if (openCount == 0)
+        printf("Empty");
+
+    for (int i = 0; i < openCount; i++)
+    {
+        int v = open[i];
+
+        printf("%d(g=%d, h=%d, f=%d) ",
+               v, g[v], h[v], f[v]);
+    }
+
+    printf("\nCLOSED List: ");
+
+    int found = 0;
+
+    for (int i = 0; i < n; i++)
+    {
+        if (closed[i])
+        {
+            printf("%d ", i);
+            found = 1;
+        }
+    }
+
+    if (!found)
+        printf("Empty");
+
+    printf("\n");
+}
+
+// Print final route
+void printPath(int target)
+{
+    int path[MAX];
+    int len = 0;
+
+    while (target != -1)
+    {
+        path[len++] = target;
+        target = parent[target];
+    }
+
+    printf("\nOptimal Route: ");
+
+    for (int i = len - 1; i >= 0; i--)
+    {
+        printf("%d", path[i]);
+
+        if (i > 0)
+            printf(" -> ");
+    }
+
+    printf("\n");
+}
+
+// A* Search Algorithm
+void AStar(int source, int destination)
+{
+    reset();
+
+    g[source] = 0;
+    f[source] = h[source];
+
+    addOpen(source);
+
+    int iteration = 1;
+
+    while (openCount > 0)
+    {
+        int pos = getBestNode();
+        int current = open[pos];
+
+        removeOpen(pos);
+
+        printf("\n========== ITERATION %d ==========\n", iteration++);
+        printf("Selected Node: %d\n", current);
+
+        // Check destination
+        if (current == destination)
+        {
+            closed[current] = 1;
+
+            displayLists();
+
+            printf("\nDestination reached!\n");
+            printf("Total Distance: %d\n", g[destination]);
+
+            printPath(destination);
+            return;
+        }
+
+        closed[current] = 1;
+
+        // Explore neighbours
+        for (int i = 0; i < n; i++)
+        {
+            if (graph[current][i] > 0 && !closed[i])
+            {
+                int newG = g[current] + graph[current][i];
+
+                if (newG < g[i])
+                {
+                    parent[i] = current;
+                    g[i] = newG;
+                    f[i] = g[i] + h[i];
+
+                    addOpen(i);
+                }
+            }
+        }
+
+        displayLists();
+    }
+
+    printf("\nNo route found between source and destination.\n");
+}
+
+// Main function
+int main()
+{
+    int edges, u, v;
+    int source, destination;
+    int choice;
+
+    printf("Enter number of locations: ");
+    scanf("%d", &n);
+
+    if (n <= 0 || n > MAX)
+    {
+        printf("Invalid number of locations.\n");
+        return 0;
+    }
+
+    // Initialize graph
+    for (int i = 0; i < n; i++)
+    {
+        for (int j = 0; j < n; j++)
+        {
+            graph[i][j] = 0;
+        }
+    }
+
+    printf("Enter number of roads: ");
+    scanf("%d", &edges);
+
+    // Input roads and distances
+    printf("Enter roads (u v distance):\n");
+
+    for (int i = 0; i < edges; i++)
+    {
+        scanf("%d %d %d", &u, &v, &graph[u][v]);
+
+        if (u < 0 || u >= n || v < 0 || v >= n ||
+            u == v || graph[u][v] <= 0)
+        {
+            printf("Invalid road.\n");
+            i--;
+            continue;
+        }
+
+        graph[v][u] = graph[u][v];
+    }
+
+    // Input heuristic values
+    printf("Enter heuristic values for each location:\n");
+
+    for (int i = 0; i < n; i++)
+    {
+        printf("h(%d): ", i);
+        scanf("%d", &h[i]);
+
+        if (h[i] < 0)
+        {
+            printf("Invalid heuristic value.\n");
+            return 0;
+        }
+    }
+
+    printf("Enter source location: ");
+    scanf("%d", &source);
+
+    printf("Enter destination location: ");
+    scanf("%d", &destination);
+
+    if (source < 0 || source >= n ||
+        destination < 0 || destination >= n)
+    {
+        printf("Invalid source or destination.\n");
+        return 0;
+    }
+
+    do
+    {
+        printf("\n========== MENU ==========\n");
+        printf("1. Perform A* Search\n");
+        printf("2. Exit\n");
+
+        printf("Enter your choice: ");
+        scanf("%d", &choice);
+
+        switch (choice)
+        {
+            case 1:
+                AStar(source, destination);
+                break;
+
+            case 2:
+                printf("Exiting program.\n");
+                break;
+
+            default:
+                printf("Invalid choice.\n");
+        }
+
+    } while (choice != 2);
+
+    return 0;
+}
+```
